@@ -322,24 +322,31 @@ function select(i){
  schedule();
 }
 const chart=setupRoofline(schedule);
-function switchMode(k){
- roof=k===3;
+function switchMode(k,showChart=false){
+ roof=k===2 && showChart;
+ $('#showRoof').hidden=k!==2;
+ const url=new URL(location.href);
+ if(k===0)url.searchParams.delete('view');
+ else url.searchParams.set('view',roof?'roofline':k===2?'inference':'research');
+ if(url.href!==location.href)history.replaceState(null,'',url);
  figure.classList.toggle('roof',roof);
  $('#roof').hidden=!roof;$('#stage').hidden=roof;
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',Number(b.dataset.mode)===k);
- if(roof){endTrace();chart.resize();schedule();return}
+ if(roof){endTrace();mode=k;chart.resize();schedule();return}
  $('#math').hidden=true;
  $('#modelInfo').setAttribute('aria-expanded',false);
  endTrace();stage.classList.remove('inspect');
  from=nodes.map(n=>n.obj.position.clone());
  mode=k;selection=-1;detail.hidden=true;
  targetYaw=targetPitch=pointerX=pointerY=0;
- transition=reduced.matches?1:0;
+ transition=reduced.matches||from.every((pos,i)=>pos.distanceToSquared(tmp.set(...modes[k].pos[i]))<.01)?1:0;
  nodes.forEach((n,i)=>n.button.textContent=modes[mode].titles[i]);
  nodes.forEach(n=>n.labelWidth=n.button.offsetWidth);
  schedule();
 }
-$('#inspectRoof').onclick=()=>{chart.setTokens(selection===2?1024:16);switchMode(3);$('#tokens').focus({preventScroll:true})};
+$('#inspectRoof').onclick=()=>{chart.setTokens(selection===2?1024:16);switchMode(2,true);$('#tokens').focus({preventScroll:true})};
+$('#showRoof').onclick=()=>{switchMode(2,true);$('#showPipeline').focus({preventScroll:true})};
+$('#showPipeline').onclick=()=>{switchMode(2);$('#showRoof').focus({preventScroll:true})};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>switchMode(+b.dataset.mode);
 function icon(btn,path,label){
  btn.setAttribute('aria-label',label);btn.title=label;btn.querySelector('path').setAttribute('d',path);
@@ -404,5 +411,6 @@ new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()}).o
 document.addEventListener('visibilitychange',schedule);
 new ResizeObserver(resize).observe($('#space'));
 document.fonts.ready.then(resize);
-const initial=['code','research','inference','roofline'].indexOf(new URLSearchParams(location.search).get('view'));
-switchMode(max(0,initial));transition=1;syncPlay();resize();
+const initial=new URLSearchParams(location.search).get('view');
+switchMode(initial==='research'?1:['roofline','inference'].includes(initial)?2:0,initial==='roofline');
+transition=1;syncPlay();resize();
